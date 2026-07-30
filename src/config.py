@@ -34,6 +34,7 @@ class Settings:
     offline_mode: bool
     ollama_base_url: str
     kanana_model: str
+    kanana_hf_model: str
     embedding_model: str
     data_dir: Path
     index_dir: Path
@@ -47,6 +48,7 @@ class Settings:
             offline_mode=_as_bool(os.getenv("OFFLINE_MODE"), True),
             ollama_base_url=os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434"),
             kanana_model=os.getenv("KANANA_MODEL", "kanana2"),
+            kanana_hf_model=os.getenv("KANANA_HF_MODEL", "kakaocorp/kanana-2-1.3b-instruct"),
             embedding_model=os.getenv("EMBEDDING_MODEL", "intfloat/multilingual-e5-small"),
             data_dir=_path(os.getenv("DATA_DIR"), "data"),
             index_dir=_path(os.getenv("INDEX_DIR"), "indexes"),

@@ -1,51 +1,117 @@
-"""Initial browser UI for validating the local Kanana RAG runtime."""
+"""NotebookLM-inspired local source, search, and Kanana chat UI."""
+
 from __future__ import annotations
 
 import streamlit as st
 
+from src.config import settings
+from src.ingestion import SourceManager
 from src.models import KananaRuntime
-
+from src.parsers.base import ParserError
 
 st.set_page_config(page_title="Kanana Local RAG", page_icon="📚", layout="wide")
-
-st.title("📚 Kanana Local RAG")
-st.caption("로컬 Ollama · Kanana 1.5 2.1B Q4_K_M · 운영 시 외부 API 차단")
-
+settings.ensure_runtime_dirs()
+library = SourceManager(settings.data_dir)
 runtime = KananaRuntime()
 health = runtime.health_check()
 
-with st.sidebar:
-    st.header("런타임 상태")
-    if health.ready:
-        st.success("Kanana 준비됨")
-    else:
-        st.error("Kanana 준비 안 됨")
-    st.code(f"Model: {health.model}\nEndpoint: {health.endpoint}")
+if "selected_chunk" not in st.session_state:
+    st.session_state.selected_chunk = None
+if "chat" not in st.session_state:
+    st.session_state.chat = []
+
+left, center, right = st.columns([1.05, 1.8, 1.15], gap="large")
+
+with left:
+    st.title("Sources")
+    uploads = st.file_uploader(
+        "소스 추가",
+        type=["pdf", "docx", "pptx", "txt", "md", "csv", "hwpx", "hwp"],
+        accept_multiple_files=True,
+        label_visibility="collapsed",
+    )
+    if uploads and st.button("업로드 및 인덱싱", use_container_width=True):
+        for upload in uploads:
+            try:
+                library.import_upload(upload.name, upload.getvalue())
+            except ParserError as error:
+                st.error(f"{upload.name}: {error}")
+        st.rerun()
+    sources = library.list_sources()
+    if not sources:
+        st.info("문서를 추가하면 질문과 검색을 시작할 수 있습니다.")
+    for source in sources:
+        with st.container(border=True):
+            st.markdown(f"**{source.title}**")
+            st.caption(
+                f"{source.source_type.upper()} · {source.chunk_count} chunks · {source.status}"
+            )
+            if st.button("삭제", key=f"delete-{source.source_id}"):
+                library.delete_source(source.source_id)
+                st.rerun()
+
+with center:
+    st.title("Kanana Notebook")
+    state = "🟢 Offline · Kanana ready" if health.ready else "🔴 Kanana unavailable"
+    st.caption(f"{state} · FAISS 준비 중 · Graph 준비 중")
+    chat_tab, search_tab = st.tabs(["Chat", "Search"])
+    with chat_tab:
+        if not library.list_sources():
+            st.info(
+                "좌측 Sources에서 문서를 추가하세요. 답변은 반드시 추가된 문서를 근거로 만듭니다."
+            )
+        for message in st.session_state.chat:
+            with st.chat_message(message["role"]):
+                st.write(message["content"])
+        if question := st.chat_input("문서에 대해 질문하세요"):
+            st.session_state.chat.append({"role": "user", "content": question})
+            with st.chat_message("user"):
+                st.write(question)
+            hits = library.search(question)
+            with st.chat_message("assistant"):
+                if not hits:
+                    answer = "제공된 자료에서 확인되지 않습니다. 관련 소스를 추가하거나 질문을 바꿔주세요."
+                elif not health.ready:
+                    answer = health.message
+                else:
+                    context = "\n\n".join(
+                        f"[{index}] {hit['title']} | {hit['location']}\n{hit['text']}"
+                        for index, hit in enumerate(hits[:4], 1)
+                    )
+                    try:
+                        answer = runtime.answer(question, context)
+                    except RuntimeError as error:
+                        answer = f"Kanana 실행 오류: {error}"
+                st.write(answer)
+                if hits:
+                    st.caption(
+                        "근거: "
+                        + " · ".join(
+                            f"[{index}] {hit['title']}" for index, hit in enumerate(hits[:4], 1)
+                        )
+                    )
+            st.session_state.chat.append({"role": "assistant", "content": answer})
+    with search_tab:
+        query = st.text_input("의미·키워드 검색", placeholder="예: 출장비 영수증 제출 기한")
+        if query:
+            hits = library.search(query)
+            if not hits:
+                st.info("일치하는 소스가 없습니다.")
+            for hit in hits:
+                with st.container(border=True):
+                    st.markdown(f"**{hit['title']}** · {hit['location']}")
+                    st.caption(f"점수 {hit['score']} · {hit['reason']}")
+                    st.write(hit["text"][:400])
+                    if st.button("인용 보기", key=f"show-{hit['chunk_id']}"):
+                        st.session_state.selected_chunk = hit
+
+with right:
+    st.title("Citation detail")
     st.caption(health.message)
-    st.divider()
-    st.caption("문서 업로드·FAISS 검색은 다음 구현 단계에서 이 화면에 추가됩니다.")
-
-st.info("현재는 로컬 Kanana 모델 연결을 검증하는 화면입니다. 답변은 아직 업로드 문서 검색 없이 생성됩니다.")
-
-if "messages" not in st.session_state:
-    st.session_state.messages = []
-
-for message in st.session_state.messages:
-    with st.chat_message(message["role"]):
-        st.write(message["content"])
-
-if question := st.chat_input("Kanana 로컬 모델에 테스트 질문을 입력하세요"):
-    st.session_state.messages.append({"role": "user", "content": question})
-    with st.chat_message("user"):
-        st.write(question)
-    with st.chat_message("assistant"):
-        if not health.ready:
-            response = health.message
-        else:
-            with st.spinner("로컬 Kanana가 답변 중입니다…"):
-                try:
-                    response = runtime.answer(question, "현재는 모델 연결 테스트 단계이며 검색된 문서는 없습니다.")
-                except RuntimeError as error:
-                    response = f"실행 오류: {error}"
-        st.write(response)
-    st.session_state.messages.append({"role": "assistant", "content": response})
+    selected = st.session_state.selected_chunk
+    if selected:
+        st.markdown(f"**{selected['title']}**")
+        st.caption(f"{selected['source_type'].upper()} · {selected['location']}")
+        st.text_area("원문 청크", selected["text"], height=360, disabled=True)
+    else:
+        st.info("Search 결과의 ‘인용 보기’를 누르면 원문 청크가 표시됩니다.")

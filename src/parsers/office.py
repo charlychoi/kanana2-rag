@@ -27,7 +27,9 @@ def parse_pptx(path: Path):
     presentation = Presentation(path)
     sections = []
     for number, slide in enumerate(presentation.slides, start=1):
-        text = "\n".join(shape.text for shape in slide.shapes if getattr(shape, "has_text_frame", False)).strip()
+        text = "\n".join(
+            shape.text for shape in slide.shapes if getattr(shape, "has_text_frame", False)
+        ).strip()
         if text:
             sections.append(ParsedSection(text=text, location=f"slide {number}", page=number))
     return create_document(path, sections)

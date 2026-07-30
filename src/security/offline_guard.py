@@ -1,4 +1,5 @@
 """Guards that keep the running application inside the local machine."""
+
 from __future__ import annotations
 
 from urllib.parse import urlparse
@@ -22,4 +23,6 @@ def reject_remote_llm_environment(env: dict[str, str]) -> None:
     blocked = ("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GOOGLE_API_KEY")
     present = [name for name in blocked if env.get(name)]
     if present:
-        raise OfflineViolation("운영 모드에서 외부 LLM 자격 증명을 사용할 수 없습니다: " + ", ".join(present))
+        raise OfflineViolation(
+            "운영 모드에서 외부 LLM 자격 증명을 사용할 수 없습니다: " + ", ".join(present)
+        )

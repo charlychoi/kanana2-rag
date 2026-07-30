@@ -15,5 +15,7 @@ def parse_pdf(path: Path):
         for page_number, page in enumerate(document, start=1):
             text = page.get_text().strip()
             if text:
-                sections.append(ParsedSection(text=text, location=f"page {page_number}", page=page_number))
+                sections.append(
+                    ParsedSection(text=text, location=f"page {page_number}", page=page_number)
+                )
     return create_document(path, sections)

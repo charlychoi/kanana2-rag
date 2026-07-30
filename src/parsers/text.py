@@ -32,7 +32,8 @@ def parse_hwpx(path: Path):
     try:
         with zipfile.ZipFile(path) as archive:
             names = sorted(
-                name for name in archive.namelist()
+                name
+                for name in archive.namelist()
                 if re.fullmatch(r"Contents/section\d+\.xml", name)
             )
             if not names:
@@ -42,7 +43,9 @@ def parse_hwpx(path: Path):
                 root = ElementTree.fromstring(archive.read(name))
                 text = _clean(" ".join(root.itertext()))
                 if text:
-                    sections.append(ParsedSection(text=text, location=f"section {number}", section_path=name))
+                    sections.append(
+                        ParsedSection(text=text, location=f"section {number}", section_path=name)
+                    )
     except zipfile.BadZipFile as exc:
         raise ParserError(f"유효하지 않은 HWPX 파일입니다: {path.name}") from exc
     return create_document(path, sections, ["HWPX XML local extraction"])

@@ -40,7 +40,9 @@ def file_sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def create_document(path: Path, sections: list[ParsedSection], notes: list[str] | None = None) -> ParsedDocument:
+def create_document(
+    path: Path, sections: list[ParsedSection], notes: list[str] | None = None
+) -> ParsedDocument:
     if not sections:
         raise ParserError(f"추출 가능한 텍스트가 없습니다: {path.name}")
     digest = file_sha256(path)

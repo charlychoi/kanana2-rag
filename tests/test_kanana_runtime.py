@@ -21,7 +21,12 @@ class FakeOllama:
 
 
 def local_settings():
-    return replace(Settings.from_env(), offline_mode=False, ollama_base_url="http://127.0.0.1:11434", kanana_model="kanana2")
+    return replace(
+        Settings.from_env(),
+        offline_mode=False,
+        ollama_base_url="http://127.0.0.1:11434",
+        kanana_model="kanana2",
+    )
 
 
 def test_health_check_detects_local_kanana_alias():
@@ -41,4 +46,6 @@ def test_answer_uses_configured_kanana_model_and_context():
 
 def test_runtime_refuses_remote_endpoint_even_when_not_offline():
     with pytest.raises(OfflineViolation):
-        KananaRuntime(replace(local_settings(), ollama_base_url="https://example.com"), FakeOllama([]))
+        KananaRuntime(
+            replace(local_settings(), ollama_base_url="https://example.com"), FakeOllama([])
+        )

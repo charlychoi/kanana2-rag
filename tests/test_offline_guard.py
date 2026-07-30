@@ -1,6 +1,10 @@
 import pytest
 
-from src.security.offline_guard import OfflineViolation, reject_remote_llm_environment, require_local_endpoint
+from src.security.offline_guard import (
+    OfflineViolation,
+    reject_remote_llm_environment,
+    require_local_endpoint,
+)
 
 
 def test_local_endpoint_is_allowed():

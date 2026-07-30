@@ -1,11 +1,11 @@
 """Application settings and explicit setup/runtime mode boundaries."""
+
 from __future__ import annotations
 
 import os
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlparse
-
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
@@ -43,7 +43,7 @@ class Settings:
     chunk_overlap: int
 
     @classmethod
-    def from_env(cls) -> "Settings":
+    def from_env(cls) -> Settings:
         settings = cls(
             offline_mode=_as_bool(os.getenv("OFFLINE_MODE"), True),
             ollama_base_url=os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434"),
@@ -61,7 +61,9 @@ class Settings:
 
     def validate(self) -> None:
         if self.offline_mode and not is_loopback_url(self.ollama_base_url):
-            raise ValueError("OFFLINE_MODE=true requires OLLAMA_BASE_URL to be a local HTTP endpoint")
+            raise ValueError(
+                "OFFLINE_MODE=true requires OLLAMA_BASE_URL to be a local HTTP endpoint"
+            )
         if self.chunk_overlap >= self.chunk_size:
             raise ValueError("CHUNK_OVERLAP must be smaller than CHUNK_SIZE")
         if self.top_k < 1:

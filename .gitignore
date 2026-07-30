@@ -1,0 +1,19 @@
+.env
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Private source material and local runtime artifacts
+data/uploads/*
+!data/uploads/.gitkeep
+data/library/*
+!data/library/.gitkeep
+data/parsed/*
+!data/parsed/.gitkeep
+indexes/*
+!indexes/.gitkeep
+models/*
+!models/.gitkeep

@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kanana2-rag"
+version = "0.1.0"
+description = "Offline-first enterprise document RAG for Korean documents"
+requires-python = ">=3.11"
+dependencies = [
+  "streamlit>=1.38,<2",
+  "pydantic>=2.8,<3",
+  "pymupdf>=1.24,<2",
+  "python-docx>=1.1,<2",
+  "python-pptx>=1.0,<2",
+  "charset-normalizer>=3.3,<4",
+  "ollama>=0.3,<1",
+]
+
+[project.optional-dependencies]
+retrieval = [
+  "faiss-cpu>=1.8,<2",
+  "sentence-transformers>=3,<4",
+  "numpy>=1.26,<3",
+  "networkx>=3.3,<4",
+]
+dev = ["pytest>=8,<9", "ruff>=0.6,<1"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"

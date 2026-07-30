@@ -64,7 +64,7 @@ class KananaRuntime:
             )
         expected = self.settings.kanana_model
         if expected in model_names or f"{expected}:latest" in model_names:
-            return ModelHealth(True, expected, self.endpoint, "Kanana-2 로컬 모델이 준비되었습니다.")
+            return ModelHealth(True, expected, self.endpoint, "Kanana 로컬 모델이 준비되었습니다.")
         return ModelHealth(
             False,
             expected,

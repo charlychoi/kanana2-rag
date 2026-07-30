@@ -28,7 +28,7 @@ def test_health_check_detects_local_kanana_alias():
     runtime = KananaRuntime(local_settings(), FakeOllama(["kanana2:latest"]))
     health = runtime.health_check()
     assert health.ready
-    assert "Kanana-2" in health.message
+    assert "Kanana" in health.message
 
 
 def test_answer_uses_configured_kanana_model_and_context():

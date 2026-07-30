@@ -1,50 +1,59 @@
-# Kanana-2 로컬 설치 및 운영
+# Kanana 로컬 설치 및 운영
 
-이 PoC의 답변 생성 모델은 **Kanana-2**다. 모델 파일을 한 번 온라인으로 내려받아 Ollama에 등록한 뒤, 앱은 오직 `http://127.0.0.1:11434`의 로컬 서버만 호출한다.
+이 PoC의 답변 생성 모델은 로컬 Ollama 별칭 `kanana2`로 제공되는 **Kanana 1.5 2.1B Instruct 2505 Q4_K_M**이다. 별칭은 기존 앱 설정과의 호환성을 위해 유지한다.
 
-## 1. 모델 호환성 상태 (2026-07-31 확인)
+## 설치 완료 구성
 
-`kakaocorp/kanana-2-1.3b-instruct`는 공식 원본 모델이다. 다만 이 모델은 `kanana2_tiny` 아키텍처를 사용하며, 확인 시점의 최신 llama.cpp/Ollama 변환 경로는 이를 지원하지 않는다. 따라서 이 프로젝트는 **검증된 비변형 Q4 GGUF가 제공되기 전에는 1.3B 모델을 Ollama 별칭으로 등록하지 않는다.**
+| 항목 | 값 |
+| --- | --- |
+| 모델 계보 | `kakaocorp/kanana-1.5-2.1b-instruct-2505` |
+| GGUF 배포본 | `DevQuasar/kakaocorp.kanana-1.5-2.1b-instruct-2505-GGUF:Q4_K_M` |
+| Ollama 별칭 | `kanana2` |
+| 컨텍스트 | 4,096 tokens |
+| Temperature | 0.1 |
+| 실행 주소 | `http://127.0.0.1:11434` |
 
-공개된 제3자 Q4 파일 중 안전성 제거(abliterated) 모델은 기업 문서 PoC에 사용하지 않는다. Q8/BF16만으로 강행하는 것도 M3 8GB의 메모리 목표와 맞지 않는다.
+Q4_K_M 모델은 약 1.5GB이며, Apple M3 8GB에서 Metal 가속으로 실행 확인했다. 이 GGUF는 원본 Kanana 1.5 2.1B Instruct의 양자화본이며 안전성 제거 모델은 사용하지 않는다.
 
-## 2. 온라인 설치 단계 (검증된 Q4 GGUF 확보 후)
+## 온라인 준비 단계
 
-공식 또는 신뢰 가능한 비변형 Q4 GGUF가 제공되고 Ollama 호환성이 확인된 뒤에만 다음 절차를 실행한다. 원본 Hugging Face 모델은 양자화하지 않으면 메모리 여유가 부족할 수 있다.
+아래 단계는 라이브러리와 모델을 받는 준비 환경에서만 실행한다.
 
 ```bash
 brew install ollama
-ollama serve
-
-# 다운로드한 Kanana-2 Q4 GGUF의 실제 절대 경로를 지정한다.
-mkdir -p models/kanana2
-cat > models/kanana2/Modelfile <<'EOF'
-FROM /absolute/path/to/kanana-2-1.3b-instruct-Q4_K_M.gguf
-PARAMETER temperature 0.1
-PARAMETER num_ctx 4096
-SYSTEM 당신은 한국어 사내 문서 질의응답 도우미다.
-EOF
-ollama create kanana2 -f models/kanana2/Modelfile
-ollama list
+brew services start ollama
+ollama pull hf.co/DevQuasar/kakaocorp.kanana-1.5-2.1b-instruct-2505-GGUF:Q4_K_M
 ```
 
-`.env`에는 다음을 둔다.
+`models/kanana2/Modelfile`을 만들고 별칭을 등록한다.
+
+```text
+FROM hf.co/DevQuasar/kakaocorp.kanana-1.5-2.1b-instruct-2505-GGUF:Q4_K_M
+PARAMETER temperature 0.1
+PARAMETER num_ctx 4096
+SYSTEM 당신은 한국어 사내 문서 질의응답 도우미다. 제공된 문서 근거만 사용하고, 근거가 없으면 모른다고 답한다.
+```
+
+```bash
+ollama create kanana2 -f models/kanana2/Modelfile
+python3 -m venv .venv
+.venv/bin/pip install -e '.[dev]'
+```
+
+## 운영 오프라인 검증
+
+모델과 의존성을 모두 준비한 후 네트워크를 끄거나 방화벽으로 외부 송신을 막는다. `.env`에는 아래를 둔다.
 
 ```dotenv
 OFFLINE_MODE=true
 OLLAMA_BASE_URL=http://127.0.0.1:11434
 KANANA_MODEL=kanana2
-KANANA_HF_MODEL=kakaocorp/kanana-2-1.3b-instruct
+KANANA_HF_MODEL=kakaocorp/kanana-1.5-2.1b-instruct-2505
 ```
-
-## 3. 운영 오프라인 검증
-
-모델 등록 후 Wi-Fi를 끄거나 방화벽으로 외부 송신을 막은 상태에서 실행한다.
 
 ```bash
-pip install -e '.[retrieval,dev]'
-python -c "from src.models import KananaRuntime; print(KananaRuntime().health_check())"
-pytest -q
+.venv/bin/python -c "from src.models import KananaRuntime; print(KananaRuntime().health_check())"
+.venv/bin/pytest -q
 ```
 
-`ready=True`이면 Kanana-2가 로컬에 등록된 것이다. 운영 프로세스는 외부 LLM 키가 있거나 Ollama 주소가 loopback이 아니면 시작을 거부한다.
+`ready=True`이면 앱은 로컬 Kanana 모델에만 연결한다. 운영 프로세스는 외부 LLM 키가 있거나 Ollama 주소가 loopback이 아니면 시작을 거부한다.

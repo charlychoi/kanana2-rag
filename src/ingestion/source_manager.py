@@ -11,6 +11,7 @@ from uuid import uuid4
 
 from src.parsers import parse_document
 from src.parsers.base import ParsedDocument
+from src.retrieval import FaissStore
 
 
 @dataclass(frozen=True)
@@ -27,12 +28,13 @@ class SourceRecord:
 
 
 class SourceManager:
-    def __init__(self, data_dir: Path):
+    def __init__(self, data_dir: Path, vector_store: FaissStore | None = None):
         self.data_dir = data_dir
         self.upload_dir = data_dir / "uploads"
         self.library_dir = data_dir / "library"
         self.registry_path = self.library_dir / "sources.json"
         self.chunks_path = self.library_dir / "chunks.json"
+        self.vector_store = vector_store
         self.upload_dir.mkdir(parents=True, exist_ok=True)
         self.library_dir.mkdir(parents=True, exist_ok=True)
 
@@ -76,23 +78,17 @@ class SourceManager:
             item for item in self._read_json(self.chunks_path, []) if item["source_id"] != source_id
         ]
         self._write_json(self.chunks_path, chunks)
+        self._rebuild_vector_index(chunks)
         for path in self.upload_dir.glob(f"{source_id}_*"):
             path.unlink(missing_ok=True)
 
     def search(self, query: str, limit: int = 8) -> list[dict]:
-        terms = set(_tokens(query))
-        if not terms:
-            return []
-        results = []
-        for item in self._read_json(self.chunks_path, []):
-            text_terms = set(_tokens(item["text"]))
-            overlap = len(terms & text_terms)
-            if overlap:
-                result = dict(item)
-                result["score"] = round(overlap / len(terms), 3)
-                result["reason"] = f"키워드 {overlap}개 일치"
-                results.append(result)
-        return sorted(results, key=lambda item: item["score"], reverse=True)[:limit]
+        if self.vector_store is None:
+            raise RuntimeError("FAISS 벡터 인덱스가 구성되지 않았습니다.")
+        return self.vector_store.search(query, limit=limit)
+
+    def rebuild_vector_index(self) -> None:
+        self._rebuild_vector_index(self._read_json(self.chunks_path, []))
 
     def _save_source(self, record: SourceRecord, document: ParsedDocument) -> None:
         sources = self.list_sources()
@@ -100,6 +96,11 @@ class SourceManager:
         chunks = self._read_json(self.chunks_path, [])
         chunks.extend(self._chunks(document))
         self._write_json(self.chunks_path, chunks)
+        self._rebuild_vector_index(chunks)
+
+    def _rebuild_vector_index(self, chunks: list[dict]) -> None:
+        if self.vector_store is not None:
+            self.vector_store.rebuild(chunks)
 
     @staticmethod
     def _chunks(document: ParsedDocument) -> list[dict]:
@@ -134,7 +135,3 @@ def _split_text(text: str, size: int = 900, overlap: int = 120) -> list[str]:
     if not value:
         return []
     return [value[start : start + size] for start in range(0, len(value), size - overlap)]
-
-
-def _tokens(text: str) -> list[str]:
-    return [item.lower() for item in re.findall(r"[가-힣A-Za-z0-9_]{2,}", text)]

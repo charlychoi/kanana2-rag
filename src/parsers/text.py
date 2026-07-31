@@ -1,9 +1,7 @@
 from __future__ import annotations
 
 import re
-import zipfile
 from pathlib import Path
-from xml.etree import ElementTree
 
 from charset_normalizer import from_bytes
 
@@ -26,26 +24,3 @@ def parse_text(path: Path):
     ]
     return create_document(path, sections)
 
-
-def parse_hwpx(path: Path):
-    """Extract HWPX XML locally while preserving the section order."""
-    try:
-        with zipfile.ZipFile(path) as archive:
-            names = sorted(
-                name
-                for name in archive.namelist()
-                if re.fullmatch(r"Contents/section\d+\.xml", name)
-            )
-            if not names:
-                raise ParserError("HWPX Contents/section*.xml 항목을 찾지 못했습니다")
-            sections = []
-            for number, name in enumerate(names, start=1):
-                root = ElementTree.fromstring(archive.read(name))
-                text = _clean(" ".join(root.itertext()))
-                if text:
-                    sections.append(
-                        ParsedSection(text=text, location=f"section {number}", section_path=name)
-                    )
-    except zipfile.BadZipFile as exc:
-        raise ParserError(f"유효하지 않은 HWPX 파일입니다: {path.name}") from exc
-    return create_document(path, sections, ["HWPX XML local extraction"])

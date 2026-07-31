@@ -1,0 +1,12 @@
+{
+  "name": "kanana2-rag-document-bridge",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "kordoc": "4.3.1",
+    "pdfjs-dist": "4.10.38"
+  }
+}

@@ -8,10 +8,17 @@ from src.config import settings
 from src.ingestion import SourceManager
 from src.models import KananaRuntime
 from src.parsers.base import ParserError
+from src.retrieval import FaissStore
 
 st.set_page_config(page_title="Kanana Local RAG", page_icon="📚", layout="wide")
 settings.ensure_runtime_dirs()
-library = SourceManager(settings.data_dir)
+library = SourceManager(
+    settings.data_dir,
+    FaissStore(settings.index_dir / "faiss", settings.embedding_model),
+)
+if library.list_sources() and not (settings.index_dir / "faiss" / "index.faiss").exists():
+    with st.spinner("기존 소스를 FAISS 벡터 인덱스로 한 번 변환 중입니다…"):
+        library.rebuild_vector_index()
 runtime = KananaRuntime()
 health = runtime.health_check()
 
@@ -53,7 +60,7 @@ with left:
 with center:
     st.title("Kanana Notebook")
     state = "🟢 Offline · Kanana ready" if health.ready else "🔴 Kanana unavailable"
-    st.caption(f"{state} · FAISS 준비 중 · Graph 준비 중")
+    st.caption(f"{state} · FAISS semantic search · Graph 준비 중")
     chat_tab, search_tab = st.tabs(["Chat", "Search"])
     with chat_tab:
         if not library.list_sources():
